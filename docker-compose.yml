@@ -1,0 +1,13 @@
+version: "3.8"
+services:
+  housekeeping-service:
+    build: .
+    container_name: housekeeping-qr
+    restart: unless-stopped
+    ports:
+      - 3000:3000
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - .env
+networks: {}

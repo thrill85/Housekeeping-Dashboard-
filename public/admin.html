@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Housekeeping - Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+    <style>body { font-family: 'Roboto', sans-serif; background-color: #f8f9ff; }</style>
+</head>
+<body class="text-[#1a1c1e] hidden" id="appBody">
+
+    <nav class="bg-[#f0f4f9] border-b border-[#e1e2ec] sticky top-0 z-50 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-6 flex justify-between items-center h-16">
+            <div class="flex items-center space-x-2">
+                <span class="material-symbols-outlined text-[#005faf] text-2xl">grid_view</span>
+                <span class="font-bold text-xl tracking-tight text-[#005faf]">Housekeeping Control</span>
+            </div>
+            <div class="flex items-center space-x-2" id="navLinks">
+                <button onclick="switchView('requests')" id="navBtnRequests" class="bg-[#d2e4ff] text-[#001d36] px-5 py-2 rounded-full text-sm font-medium border border-transparent inline-flex items-center gap-1 cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">analytics</span> Dashboard
+                </button>
+                <a href="/admin/rooms-management" id="navBtnRooms" class="hidden hover:bg-[#e1e2ec] text-[#43474e] px-5 py-2 rounded-full text-sm font-medium transition-colors items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">meeting_room</span> Zimmer & QR
+                </a>
+                <button onclick="switchView('settings')" id="navBtnSettings" class="hidden hover:bg-[#e1e2ec] text-[#43474e] px-5 py-2 rounded-full text-sm font-medium transition-colors items-center gap-1 cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">settings</span> Systemeinstellungen
+                </button>
+                <button onclick="logout()" class="hover:bg-[#ffdad9] text-[#ba1a1a] px-4 py-2 rounded-full text-sm font-medium inline-flex items-center gap-1 cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">logout</span> Abmelden
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-6 py-8">
+        
+        <div id="viewRequests" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="bg-[#f0f4f9] p-6 rounded-[28px] h-fit border border-[#e1e2ec]">
+                <div class="mb-4 pb-2 border-b border-[#c4c6d0]">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-[#005faf]">Manuelle Anforderung</h2>
+                    <p class="text-[11px] text-gray-500 mt-0.5">Ersteller wird automatisch über deine Session geloggt.</p>
+                </div>
+                <form id="adminRequestForm" class="space-y-4">
+                    <div class="flex flex-col bg-white rounded-t-xl border-b-2 border-[#43474e] px-3 py-1.5 focus-within:border-[#005faf]">
+                        <label class="text-xs font-bold text-[#005faf]">Zimmernummer</label>
+                        <input type="text" id="adminInputRoom" required placeholder="z.B. 102" class="w-full bg-transparent border-none text-sm pt-0.5 focus:outline-none">
+                    </div>
+                    <div class="flex items-center bg-white p-3 rounded-xl border border-[#c4c6d0] hover:bg-[#f8f9ff] cursor-pointer" onclick="document.getElementById('adminInputLinen').click()">
+                        <input type="checkbox" id="adminInputLinen" onclick="event.stopPropagation()" class="w-4 h-4 accent-[#005faf] cursor-pointer">
+                        <label class="ml-3 text-sm font-semibold text-[#1a1c1e] cursor-pointer select-none">Inkl. Bettwäschewechsel</label>
+                    </div>
+                    <div class="flex flex-col bg-white rounded-t-xl border-b-2 border-[#43474e] px-3 py-1.5 focus-within:border-[#005faf]">
+                        <label class="text-xs font-bold text-[#005faf]">Kommentar / Sonderwunsch</label>
+                        <textarea id="adminInputComment" rows="2" placeholder="Sonderwunsch..." class="w-full bg-transparent border-none text-sm pt-0.5 focus:outline-none resize-none"></textarea>
+                    </div>
+                    <button type="submit" class="w-full bg-[#005faf] hover:bg-[#004787] text-white font-medium py-2.5 rounded-full text-sm shadow-xs cursor-pointer tracking-wide transition-colors">Anforderung einbuchen</button>
+                </form>
+            </div>
+            
+            <div class="lg:col-span-2 bg-white p-6 rounded-[28px] border border-[#e1e2ec] shadow-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-4 border-b border-[#e1e2ec]">
+                    <div><h2 class="text-lg font-bold text-[#1a1c1e]">Reinigungsanforderungen</h2><p class="text-xs text-[#43474e]">Klicke Spaltentitel für Sortierung.</p></div>
+                    <div class="flex gap-2">
+                        <button onclick="exportCSV()" class="bg-[#43474e] hover:bg-[#2d3036] text-white text-xs font-medium px-4 py-2 rounded-full cursor-pointer inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">csv</span> CSV</button>
+                        <button onclick="exportPDF()" class="bg-[#ba1a1a] hover:bg-[#93000a] text-white text-xs font-medium px-4 py-2 rounded-full cursor-pointer inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">picture_as_pdf</span> PDF</button>
+                    </div>
+                </div>
+                <div class="bg-[#f0f4f9] p-4 rounded-2xl mb-6 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end border border-[#e1e2ec]">
+                    <div><label class="block text-xs text-[#43474e] font-bold mb-1">Von Datum</label><input type="date" id="filterStart" class="w-full bg-white border border-[#c4c6d0] rounded-lg p-1.5 text-xs focus:outline-none"></div>
+                    <div><label class="block text-xs text-[#43474e] font-bold mb-1">Bis Datum</label><input type="date" id="filterEnd" class="w-full bg-white border border-[#c4c6d0] rounded-lg p-1.5 text-xs focus:outline-none"></div>
+                    <div><label class="block text-xs text-[#43474e] font-bold mb-1">Zimmer</label><input type="text" id="filterRoom" placeholder="Zimmer..." class="w-full bg-white border border-[#c4c6d0] rounded-lg p-1.5 text-xs focus:outline-none"></div>
+                    <div class="flex gap-2"><button onclick="loadRequests()" class="w-full bg-[#005faf] hover:bg-[#004787] text-white text-xs font-medium py-2.5 rounded-full cursor-pointer">Filtern</button><button onclick="clearFilters()" class="w-full bg-[#e1e2ec] text-[#43474e] hover:bg-[#d0d1db] text-xs font-medium py-2.5 rounded-full cursor-pointer">Reset</button></div>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-[#e1e2ec]">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-[#f0f4f9] text-[#43474e] uppercase text-xs tracking-wider font-bold select-none">
+                                <th onclick="handleSort('timestamp')" class="p-3.5 cursor-pointer hover:bg-[#e1e2ec]">Zeitstempel <span id="sort_timestamp"></span></th>
+                                <th onclick="handleSort('room')" class="p-3.5 cursor-pointer hover:bg-[#e1e2ec]">Zimmer <span id="sort_room"></span></th>
+                                <th onclick="handleSort('requested_by')" class="p-3.5 cursor-pointer hover:bg-[#e1e2ec]">Ersteller <span id="sort_requested_by"></span></th>
+                                <th onclick="handleSort('linen_change')" class="p-3.5 cursor-pointer hover:bg-[#e1e2ec]">Bettwäsche <span id="sort_linen_change"></span></th>
+                                <th onclick="handleSort('comment')" class="p-3.5 cursor-pointer hover:bg-[#e1e2ec]">Kommentar <span id="sort_comment"></span></th>
+                                <th onclick="handleSort('processed_status')" class="p-3.5 cursor-pointer hover:bg-[#e1e2ec] whitespace-nowrap w-44">Status <span id="sort_processed_status"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="requestsTableBody" class="divide-y divide-[#e1e2ec]"></tbody>
+                    </table>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mt-4 bg-[#f0f4f9] p-3 rounded-xl border border-[#e1e2ec]">
+                    <div class="flex items-center space-x-2"><span class="text-xs text-[#43474e]">Zeilen:</span><select id="pageSizeSelect" onchange="changePageSize()" class="bg-white border border-[#c4c6d0] rounded-lg p-1 text-xs font-medium"><option value="20">20</option><option value="40">40</option><option value="60">60</option><option value="80">80</option><option value="100">100</option></select></div>
+                    <div class="flex items-center space-x-3"><button id="prevPageBtn" onclick="changePage(-1)" class="bg-white border border-[#c4c6d0] px-4 py-1.5 rounded-full text-xs disabled:opacity-40">Zurück</button><span id="paginationInfo" class="text-xs text-[#43474e] font-bold">Seite 1 von 1</span><button id="nextPageBtn" onclick="changePage(1)" class="bg-white border border-[#c4c6d0] px-4 py-1.5 rounded-full text-xs disabled:opacity-40">Weiter</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="viewSettings" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="bg-[#f0f4f9] p-6 rounded-[28px] border border-[#e1e2ec] h-fit">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-[#005faf] mb-3 pb-1 border-b border-[#c4c6d0]">User Management</h3>
+                <form id="userForm" class="space-y-3 mb-5">
+                    <div class="flex flex-col bg-white rounded-t-xl border-b-2 border-[#43474e] px-3 py-1"><label class="text-xs font-bold text-[#005faf]">Username</label><input type="text" id="userUsername" required class="w-full bg-transparent border-none text-sm focus:outline-none"></div>
+                    <div class="flex flex-col bg-white rounded-t-xl border-b-2 border-[#43474e] px-3 py-1"><label class="text-xs font-bold text-[#005faf]">Passwort</label><input type="password" id="userPassword" required class="w-full bg-transparent border-none text-sm focus:outline-none"></div>
+                    <div class="flex flex-col bg-white rounded-t-xl border-b-2 border-[#43474e] px-3 py-1"><label class="text-xs font-bold text-[#005faf]">Berechtigungsrolle</label><select id="userRole" class="w-full bg-transparent border-none text-sm focus:outline-none"><option value="Staff">Staff (Personal)</option><option value="Admin">Admin (Vollzugriff)</option></select></div>
+                    <button type="submit" class="w-full bg-[#005faf] text-white py-2 rounded-full text-xs font-medium cursor-pointer">Nutzer anlegen</button>
+                </form>
+                <div class="bg-white rounded-xl p-2 border border-[#e1e2ec] max-h-48 overflow-y-auto">
+                    <table class="w-full text-xs text-left"><thead class="bg-gray-100 font-bold"><tr><th class="p-2">User</th><th class="p-2">Rolle</th><th class="p-2 text-right">Aktion</th></tr></thead><tbody id="userTableBody"></tbody></table>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-[28px] border border-[#e1e2ec] shadow-xs space-y-5">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-[#005faf] pb-1 border-b border-[#e1e2ec]">Uhrzeit & Berichtsoptionen</h3>
+                <div class="bg-[#f0f4f9] p-3 rounded-xl text-xs space-y-1">
+                    <div><b>Aktive Zone:</b> <span id="lblTimezone" class="font-bold">-</span></div>
+                    <div><b>Virtuelle Hotelzeit:</b> <span id="lblServerTime" class="font-mono text-[#005faf] font-bold">-</span></div>
+                </div>
+                <div class="space-y-4">
+                    <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                        <label class="text-xs font-bold text-[#005faf]">Zeitquelle</label>
+                        <select id="setTimeSource" onchange="toggleTimeInputs()" class="w-full bg-transparent border-none text-sm focus:outline-none cursor-pointer">
+                            <option value="internet">Zeit aus dem Internet beziehen (NTP)</option>
+                            <option value="manual">Datum & Uhrzeit manuell verändern</option>
+                        </select>
+                    </div>
+
+                    <div id="manualTimeFormGroup" class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                        <label class="text-xs font-bold text-[#005faf]">Manuelles Datum & Uhrzeit festlegen</label>
+                        <input type="datetime-local" id="setManualDateTime" class="w-full bg-transparent border-none text-sm focus:outline-none">
+                    </div>
+
+                    <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                        <label class="text-xs font-bold text-[#005faf]">Saisonale Anpassung</label>
+                        <select id="setDstMode" class="w-full bg-transparent border-none text-sm focus:outline-none cursor-pointer">
+                            <option value="auto">Automatisch (Datum-abhängige Berechnung)</option>
+                            <option value="summer">Sommerzeit erzwingen (Permanent UTC+2)</option>
+                            <option value="winter">Winterzeit erzwingen (Permanent UTC+1 / Standard)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                        <label class="text-xs font-bold text-[#005faf]">Hotel-Zeitzone</label>
+                        <select id="setTz" class="w-full bg-transparent border-none text-sm focus:outline-none cursor-pointer">
+                            <option value="Europe/Berlin">Europa / Berlin (Deutschland)</option>
+                            <option value="Europe/Vienna">Europa / Wien (Österreich)</option>
+                            <option value="Europe/Zurich">Europa / Zürich (Schweiz)</option>
+                            <option value="Europe/London">Europa / London (Großbritannien)</option>
+                            <option value="Europe/Paris">Europa / Paris (Frankreich)</option>
+                            <option value="Europe/Rome">Europa / Italien (Rom)</option>
+                            <option value="Europe/Amsterdam">Europa / Amsterdam (Niederlande)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1"><label class="text-xs font-bold text-[#005faf]">E-Mail Report Empfänger</label><input type="email" id="setEmail" class="w-full bg-transparent border-none text-sm focus:outline-none"></div>
+                    <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1"><label class="text-xs font-bold text-[#005faf]">Sende-Intervall</label><select id="setInterval" class="w-full bg-transparent border-none text-sm focus:outline-none cursor-pointer"><option value="15">Alle 15 Minuten</option><option value="30">Alle 30 Minuten</option><option value="60">Jede Stunde</option><option value="720">Alle 12 Stunden</option></select></div>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-white p-6 rounded-[28px] border border-[#e1e2ec] shadow-xs space-y-4">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-[#005faf] pb-1 border-b border-[#e1e2ec]">SMTP Server-Konfiguration</h3>
+                    <div class="space-y-3">
+                        <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                            <label class="text-xs font-bold text-[#005faf]">SMTP Server / Host</label>
+                            <input type="text" id="setSmtpHost" class="w-full bg-transparent border-none text-sm focus:outline-none" placeholder="smtp.example.com">
+                        </div>
+                        <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                            <label class="text-xs font-bold text-[#005faf]">SMTP Port</label>
+                            <input type="number" id="setSmtpPort" class="w-full bg-transparent border-none text-sm focus:outline-none" placeholder="587">
+                        </div>
+                        <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                            <label class="text-xs font-bold text-[#005faf]">SMTP Benutzername</label>
+                            <input type="text" id="setSmtpUser" class="w-full bg-transparent border-none text-sm focus:outline-none" placeholder="user@domain.de">
+                        </div>
+                        <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                            <label class="text-xs font-bold text-[#005faf]">SMTP Passwort</label>
+                            <input type="password" id="setSmtpPass" class="w-full bg-transparent border-none text-sm focus:outline-none" placeholder="••••••••">
+                        </div>
+                        <div class="flex flex-col bg-[#f0f4f9] rounded-t-xl border-b-2 border-[#43474e] px-3 py-1">
+                            <label class="text-xs font-bold text-[#005faf]">Absender E-Mail (From)</label>
+                            <input type="email" id="setSmtpFrom" class="w-full bg-transparent border-none text-sm focus:outline-none" placeholder="housekeeping@hotel.de">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-[28px] border border-[#e1e2ec] shadow-xs space-y-4">
+                    <button onclick="saveSystemSettings()" class="w-full bg-[#005faf] hover:bg-[#004787] text-white py-3 rounded-full text-sm font-bold tracking-wide cursor-pointer shadow-xs transition-colors">Gesamtkonfiguration speichern</button>
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-[#ba1a1a] pt-2 pb-1 border-b border-[#e1e2ec]">Wartungsbereich</h3>
+                    <div class="space-y-3">
+                        <button onclick="triggerRestart()" class="w-full border border-[#c4c6d0] hover:bg-[#ffdad9] text-[#ba1a1a] font-medium py-2.5 rounded-full text-sm flex items-center justify-center gap-1 cursor-pointer"><span class="material-symbols-outlined text-sm">restart_alt</span> System-Neustart auslösen</button>
+                        <div class="border-t border-[#e1e2ec] pt-2">
+                            <button onclick="resetRequests()" class="w-full bg-[#ba1a1a] hover:bg-[#93000a] text-white py-2 rounded-full text-xs font-medium mb-2 cursor-pointer">⚠️ Anforderungen-Historie leeren</button>
+                            <button onclick="resetRooms()" class="w-full bg-[#ba1a1a] hover:bg-[#93000a] text-white py-2 rounded-full text-xs font-medium cursor-pointer">⚠️ Alle Zimmer & QR-Codes löschen</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let globalRequests = [];
+        let currentUser = null;
+        let currentPage = 1, pageSize = 20, sortColumn = 'timestamp', sortDirection = 'desc';
+
+        async function checkAuth() {
+            const res = await fetch('/api/auth/me');
+            if (!res.ok) { window.location.href = '/login.html'; return; }
+            const data = await res.json();
+            currentUser = data.user;
+            document.getElementById('appBody').classList.remove('hidden');
+            
+            if (currentUser && currentUser.role === 'Admin') {
+                const btnRooms = document.getElementById('navBtnRooms');
+                const btnSettings = document.getElementById('navBtnSettings');
+                if(btnRooms) { btnRooms.classList.remove('hidden'); btnRooms.classList.add('inline-flex'); }
+                if(btnSettings) { btnSettings.classList.remove('hidden'); btnSettings.classList.add('inline-flex'); }
+            }
+            initializeDashboard();
+        }
+
+        function toggleTimeInputs() {
+            const src = document.getElementById('setTimeSource').value;
+            const group = document.getElementById('manualTimeFormGroup');
+            if(src === 'internet') group.classList.add('hidden');
+            else group.classList.remove('hidden');
+        }
+
+        function switchView(view) {
+            if (view === 'settings' && (!currentUser || currentUser.role !== 'Admin')) {
+                alert('Zugriff verweigert.');
+                return;
+            }
+            const reqV = document.getElementById('viewRequests'), setV = document.getElementById('viewSettings');
+            const reqB = document.getElementById('navBtnRequests'), setB = document.getElementById('navBtnSettings');
+            
+            if(view === 'requests') {
+                reqV.classList.remove('hidden'); setV.classList.add('hidden');
+                reqB.className = "bg-[#d2e4ff] text-[#001d36] px-5 py-2 rounded-full text-sm font-medium border border-transparent inline-flex items-center gap-1 cursor-pointer";
+                if(currentUser && currentUser.role === 'Admin' && setB) {
+                    setB.className = "hover:bg-[#e1e2ec] text-[#43474e] px-5 py-2 rounded-full text-sm font-medium transition-colors inline-flex items-center gap-1 cursor-pointer";
+                }
+            } else {
+                setV.classList.remove('hidden'); reqV.classList.add('hidden');
+                if(setB) setB.className = "bg-[#d2e4ff] text-[#001d36] px-5 py-2 rounded-full text-sm font-medium border border-transparent inline-flex items-center gap-1 cursor-pointer";
+                reqB.className = "hover:bg-[#e1e2ec] text-[#43474e] px-5 py-2 rounded-full text-sm font-medium transition-colors inline-flex items-center gap-1 cursor-pointer";
+                loadSettingsTab();
+            }
+        }
+
+        async function logout() {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            window.location.href = '/login.html';
+        }
+
+        function setDefaultDates() {
+            const today = new Date();
+            const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            document.getElementById('filterStart').value = todayStr;
+            document.getElementById('filterEnd').value = todayStr;
+        }
+        
+        async function loadRequests() {
+            const start = document.getElementById('filterStart').value, end = document.getElementById('filterEnd').value, room = document.getElementById('filterRoom').value.trim();
+            let url = `/api/admin/requests?1=1`;
+            if(start) url += `&start=${start}`; if(end) url += `&end=${end}`; if(room) url += `&room=${encodeURIComponent(room)}`;
+            const response = await fetch(url);
+            if (response.ok) { globalRequests = await response.json(); sortAndRender(); }
+        }
+        
+        function sortAndRender() {
+            globalRequests.sort((a, b) => {
+                let valA = a[sortColumn] || '', valB = b[sortColumn] || '';
+                return sortDirection === 'asc' ? valA.toString().localeCompare(valB, undefined, {numeric:true}) : valB.toString().localeCompare(valA, undefined, {numeric:true});
+            });
+            updateSortIndicators(); renderTablePage();
+        }
+        
+        function renderTablePage() {
+            const tbody = document.getElementById('requestsTableBody'); tbody.innerHTML = '';
+            const totalItems = globalRequests.length, totalPages = Math.ceil(totalItems / pageSize) || 1;
+            const pageItems = globalRequests.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+            if(pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-400 italic">Keine Anforderungen vorhanden.</td></tr>`;
+                return;
+            }
+            pageItems.forEach(req => {
+                const tr = document.createElement('tr'); tr.className = "hover:bg-[#f8f9ff]";
+                const isGast = req.requested_by === 'Gast';
+                const badgeColor = isGast ? 'bg-[#d2e4ff] text-[#004787]' : 'bg-[#e1e2ec] text-[#43474e]';
+                const badgeIcon = isGast ? 'person' : 'badge';
+
+                tr.innerHTML = `<td class="p-3.5 text-gray-500 text-xs">${new Date(req.timestamp).toLocaleString('de-DE')}</td><td class="p-3.5 font-bold">Zimmer ${req.room}</td><td class="p-3.5"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full ${badgeColor}"><span class="material-symbols-outlined text-[13px]">${badgeIcon}</span> ${req.requested_by}</span></td><td class="p-3.5">${req.linen_change ? '🔄 JA':'Nein'}</td><td class="p-3.5 text-gray-600 max-w-xs truncate">${req.comment || '-'}</td><td class="p-3.5 whitespace-nowrap"><span class="px-3 py-1 rounded-full text-xs font-bold ${req.processed_status===1?'bg-[#dfefe3] text-[#116629]':'bg-[#fff0cb] text-[#745200]'}">${req.processed_status===1?'Mail raus':'Offen'}</span></td>`;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('paginationInfo').innerText = `Seite ${currentPage} von ${totalPages} (${totalItems} Einträge)`;
+            document.getElementById('prevPageBtn').disabled = (currentPage === 1);
+            document.getElementById('nextPageBtn').disabled = (currentPage === totalPages);
+        }
+        function handleSort(col) { sortDirection = (sortColumn===col && sortDirection==='asc') ? 'desc' : 'asc'; sortColumn = col; sortAndRender(); }
+        function updateSortIndicators() { ['timestamp', 'room', 'requested_by', 'linen_change', 'comment', 'processed_status'].forEach(c => { const el = document.getElementById(`sort_${c}`); if(el) el.innerHTML = c === sortColumn ? (sortDirection==='asc'?'▴':'▾') : ''; }); }
+        function changePage(d) { currentPage += d; renderTablePage(); }
+        function changePageSize() { pageSize = parseInt(document.getElementById('pageSizeSelect').value); currentPage = 1; renderTablePage(); }
+        function clearFilters() { document.getElementById('filterRoom').value = ''; setDefaultDates(); loadRequests(); }
+
+        async function loadSettingsTab() {
+            const res = await fetch('/api/admin/settings');
+            if(!res.ok) return;
+            const data = await res.json();
+            document.getElementById('lblTimezone').innerText = `${data.timezone} (Modus: ${data.dst_mode})`;
+            document.getElementById('lblServerTime').innerText = data.server_time + " Uhr";
+            document.getElementById('setTz').value = data.timezone;
+            document.getElementById('setEmail').value = data.report_email;
+            document.getElementById('setInterval').value = data.report_interval;
+            document.getElementById('setTimeSource').value = data.time_source;
+            document.getElementById('setDstMode').value = data.dst_mode;
+            
+            // NEU: SMTP Input-Felder befüllen
+            document.getElementById('setSmtpHost').value = data.smtp_host || '';
+            document.getElementById('setSmtpPort').value = data.smtp_port || '';
+            document.getElementById('setSmtpUser').value = data.smtp_user || '';
+            document.getElementById('setSmtpPass').value = data.smtp_pass || '';
+            document.getElementById('setSmtpFrom').value = data.smtp_from || '';
+
+            toggleTimeInputs();
+            loadUserManagementList();
+        }
+        
+        async function saveSystemSettings() {
+            const res = await fetch('/api/admin/settings', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    timezone: document.getElementById('setTz').value, 
+                    report_email: document.getElementById('setEmail').value, 
+                    report_interval: document.getElementById('setInterval').value,
+                    time_source: document.getElementById('setTimeSource').value,
+                    dst_mode: document.getElementById('setDstMode').value,
+                    manual_datetime: document.getElementById('setManualDateTime').value,
+                    
+                    // NEU: SMTP UI-Daten mitsenden
+                    smtp_host: document.getElementById('setSmtpHost').value.trim(),
+                    smtp_port: document.getElementById('setSmtpPort').value.trim(),
+                    smtp_user: document.getElementById('setSmtpUser').value.trim(),
+                    smtp_pass: document.getElementById('setSmtpPass').value,
+                    smtp_from: document.getElementById('setSmtpFrom').value.trim()
+                })
+            });
+            if(res.ok) { alert('Systemeinstellungen und SMTP-Konfiguration erfolgreich gespeichert!'); loadSettingsTab(); }
+        }
+        
+        async function loadUserManagementList() {
+            const resReal = await fetch('/api/admin/users');
+            const users = await resReal.json();
+            const tbody = document.getElementById('userTableBody'); tbody.innerHTML = '';
+            users.forEach(u => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td class="p-2 font-bold">${u.username}</td><td class="p-2">${u.role}</td><td class="p-2 text-right"><button onclick="deleteUser('${u.username}')" class="text-red-600 font-bold hover:underline cursor-pointer">Löschen</button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+        document.getElementById('userForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await fetch('/api/admin/users', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: document.getElementById('userUsername').value, password: document.getElementById('userPassword').value, role: document.getElementById('userRole').value })
+            });
+            document.getElementById('userForm').reset(); loadUserManagementList();
+        });
+        async function deleteUser(name) {
+            const res = await fetch(`/api/admin/users/${encodeURIComponent(name)}`, { method: 'DELETE' });
+            if(!res.ok) { const d = await res.json(); alert(d.error); }
+            loadUserManagementList();
+        }
+
+        function triggerRestart() {
+            if (confirm('Soll das Housekeeping-System neu gestartet werden?')) {
+                fetch('/api/admin/system/restart', { method: 'POST' });
+                alert('Neustart-Signal gesendet.');
+                setTimeout(() => location.reload(), 3000);
+            }
+        }
+        async function resetRequests() {
+            if (confirm('Möchtest du alle Reinigungsanforderungen unwiderruflich löschen?')) {
+                if (confirm('Zweite Bestätigung: Bist du absolut sicher?')) {
+                    await fetch('/api/admin/system/reset-requests', { method: 'POST' });
+                    loadRequests();
+                }
+            }
+        }
+        async function resetRooms() {
+            if (confirm('Möchtest du alle Hotelzimmer (und damit alle aktiven QR-Codes) löschen?')) {
+                if (confirm('Zweite Bestätigung: Alle Zimmer jetzt leeren?')) {
+                    await fetch('/api/admin/system/reset-rooms', { method: 'POST' });
+                    alert('Zimmerdatenbank gelöscht.');
+                }
+            }
+        }
+
+        document.getElementById('adminRequestForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/admin/requests', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ room: document.getElementById('adminInputRoom').value.trim(), linen_change: document.getElementById('adminInputLinen').checked?1:0, comment: document.getElementById('adminInputComment').value.trim() })
+            });
+            if(res.ok) { document.getElementById('adminRequestForm').reset(); loadRequests(); }
+        });
+
+        function initializeDashboard() { setDefaultDates(); loadRequests(); setInterval(loadRequests, 20000); }
+        function exportCSV() { window.location.href = `/api/admin/export?start=${document.getElementById('filterStart').value}&end=${document.getElementById('filterEnd').value}&room=${encodeURIComponent(document.getElementById('filterRoom').value.trim())}`; }
+        function exportPDF() {
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            doc.setFont("Helvetica", "bold"); doc.text("Housekeeping - Reinigungshistorie", 14, 16);
+            doc.setFontSize(10); doc.setFont("Helvetica", "normal"); doc.text(`Exportiert: ${new Date().toLocaleString('de-DE')}`, 14, 22);
+            const rows = globalRequests.map(r => [new Date(r.timestamp).toLocaleString('de-DE'), `Zimmer ${r.room}`, r.requested_by, r.linen_change?'JA':'Nein', r.comment||'-', r.processed_status===1?'Gesendet':'Offen']);
+            doc.autoTable({ startY: 28, head: [['Zeitstempel', 'Zimmer', 'Ersteller', 'Bettwäsche', 'Kommentar', 'Status']], body: rows, theme: 'striped', headStyles: { fillColor: [0, 95, 175] } });
+            doc.save(`report_${Date.now()}.pdf`);
+        }
+
+        checkAuth();
+    </script>
+</body>
+</html>

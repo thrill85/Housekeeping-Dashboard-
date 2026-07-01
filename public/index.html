@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room Service / Housekeeping</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+    <style>body { font-family: 'Roboto', sans-serif; background-color: #f8f9ff; }</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-[#1a1c1e]">
+
+    <div class="bg-[#f0f4f9] max-w-md w-full rounded-[28px] p-6 relative border border-[#e1e2ec] shadow-xs">
+        <div class="absolute top-5 right-5 flex space-x-2">
+            <button onclick="setLanguage('de')" class="text-xl cursor-pointer opacity-50 hover:opacity-100" id="btn-de">🇩🇪</button>
+            <button onclick="setLanguage('en')" class="text-xl cursor-pointer opacity-50 hover:opacity-100" id="btn-en">🇬🇧</button>
+        </div>
+
+        <div class="text-center mt-6 mb-8">
+            <h1 class="text-2xl font-bold tracking-tight text-[#1a1c1e]" id="title-text">Zimmerreinigung anfordern</h1>
+            <div class="inline-block bg-[#d2e4ff] text-[#001d36] text-sm font-semibold px-4 py-2 rounded-full mt-3" id="room-display">Zimmer: Ladend...</div>
+        </div>
+
+        <div id="booking-section" class="space-y-6">
+            <p class="text-xs text-[#43474e] bg-[#e1e2ec] p-4 rounded-2xl leading-relaxed text-center font-medium" id="info-text">
+                Reinigungswünsche können täglich von <b>00:00 bis 12:00 Uhr</b> übermittelt werden.
+            </p>
+            <div class="flex items-center justify-between bg-white p-4 rounded-2xl border border-[#c4c6d0] hover:bg-[#f8f9ff] cursor-pointer" onclick="toggleLinenCheckbox()">
+                <div class="flex items-center space-x-3">
+                    <span class="material-symbols-outlined text-[#005faf]">bed</span>
+                    <span class="text-sm font-bold" id="label-linen">Inkl. Bettwäschewechsel</span>
+                </div>
+                <input type="checkbox" id="guestLinenChange" onclick="event.stopPropagation()" class="w-5 h-5 accent-[#005faf] cursor-pointer">
+            </div>
+            <div class="flex flex-col bg-white rounded-t-xl border-b-2 border-[#43474e] focus-within:border-[#005faf] px-4 py-2">
+                <label class="text-xs font-bold text-[#005faf] uppercase tracking-wide" id="label-comment">Kommentar / Wunsch (Optional)</label>
+                <input type="text" id="guestComment" placeholder="z.B. Frische Handtücher" class="w-full bg-transparent border-none text-sm pt-1 focus:outline-none">
+            </div>
+            <button onclick="submitRequest()" id="btn-submit" class="w-full bg-[#005faf] hover:bg-[#004787] text-white font-medium py-3.5 rounded-full text-sm tracking-wide cursor-pointer shadow-xs">Reinigung jetzt anfordern</button>
+        </div>
+
+        <div id="feedback-section" class="hidden text-center py-8 space-y-4">
+            <div id="feedback-icon" class="flex justify-center"></div>
+            <h2 id="feedback-title" class="text-xl font-bold"></h2>
+            <p id="feedback-msg" class="text-sm text-[#43474e] px-4 leading-relaxed"></p>
+            <button onclick="location.reload()" id="btn-back" class="inline-block text-xs bg-[#e1e2ec] text-[#1a1c1e] px-5 py-2.5 rounded-full font-medium cursor-pointer mt-4">Zurück / Back</button>
+        </div>
+    </div>
+
+    <script>
+        let currentLang = 'de';
+        let roomNum = '';
+        let feedbackState = '';
+
+        const translations = {
+            de: {
+                title: "Zimmerreinigung anfordern", room: "Zimmer", linen: "Inkl. Bettwäschewechsel",
+                info: "Reinigungswünsche können täglich von 00:00 bis 12:00 Uhr übermittelt werden. Spätere Anfragen können leider nicht berücksichtigt werden.",
+                comment: "Kommentar / Wunsch (Optional)", placeholder: "z.B. Bitte zusätzliche Handtücher",
+                submit: "Reinigung jetzt anfordern", successTitle: "Anforderung übermittelt!",
+                successMsg: "Vielen Dank. Das Housekeeping-Team wurde benachrichtigt und reinigt Ihr Zimmer in Kürze.",
+                errorTimeTitle: "Zeitfenster überschritten", errorTimeMsg: "Buchungen sind nur zwischen 00:00 und 12:00 Uhr möglich. Bitte wenden Sie sich direkt an die Rezeption.",
+                errorFailTitle: "Fehler aufgetreten", errorFailMsg: "Die Verbindung zum Server ist fehlgeschlagen.", noRoom: "Fehler: Kein Zimmer erkannt!"
+            },
+            en: {
+                title: "Request Room Cleaning", room: "Room", linen: "Incl. linen change",
+                info: "Cleaning requests can be submitted daily from 00:00 AM to 12:00 PM. Requests after 12:00 PM cannot be accepted dynamically.",
+                comment: "Comment / Special Request (Optional)", placeholder: "e.g. Please bring extra towels",
+                submit: "Request Cleaning Now", successTitle: "Request Submitted!",
+                successMsg: "Thank you. Housekeeping has been notified and will clean your room shortly.",
+                errorTimeTitle: "Outside Time Window", errorTimeMsg: "Requests are only accepted between 00:00 AM and 12:00 PM. Please contact the front desk directly.",
+                errorFailTitle: "Submission Failed", errorFailMsg: "Could not connect to the system.", noRoom: "Error: No room detected!"
+            }
+        };
+
+        function toggleLinenCheckbox() { const cb = document.getElementById('guestLinenChange'); cb.checked = !cb.checked; }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.getElementById('btn-de').style.opacity = lang === 'de' ? '1' : '0.4';
+            document.getElementById('btn-en').style.opacity = lang === 'en' ? '1' : '0.4';
+            document.getElementById('title-text').innerText = translations[lang].title;
+            document.getElementById('room-display').innerText = roomNum ? `${translations[lang].room}: ${roomNum}` : translations[lang].noRoom;
+            document.getElementById('label-linen').innerText = translations[lang].linen;
+            document.getElementById('info-text').innerHTML = translations[lang].info;
+            document.getElementById('label-comment').innerText = translations[lang].comment;
+            document.getElementById('guestComment').placeholder = translations[lang].placeholder;
+            document.getElementById('btn-submit').innerText = translations[lang].submit;
+
+            if (!document.getElementById('feedback-section').classList.contains('hidden')) {
+                if (feedbackState === 'expired') {
+                    document.getElementById('feedback-icon').innerHTML = '<span class="material-symbols-outlined text-6xl text-amber-600">alarm</span>';
+                    document.getElementById('feedback-title').innerText = translations[lang].errorTimeTitle;
+                    document.getElementById('feedback-msg').innerText = translations[lang].errorTimeMsg;
+                } else if (feedbackState === 'success') {
+                    document.getElementById('feedback-icon').innerHTML = '<span class="material-symbols-outlined text-6xl text-green-600">check_circle</span>';
+                    document.getElementById('feedback-title').innerText = translations[lang].successTitle;
+                    document.getElementById('feedback-msg').innerText = translations[lang].successMsg;
+                } else if (feedbackState === 'error') {
+                    document.getElementById('feedback-icon').innerHTML = '<span class="material-symbols-outlined text-6xl text-red-600">cancel</span>';
+                    document.getElementById('feedback-title').innerText = translations[lang].errorFailTitle;
+                    document.getElementById('feedback-msg').innerText = translations[lang].errorFailMsg;
+                }
+            }
+        }
+
+        // FIX: Prüft das Zeitfenster asynchron direkt gegen die eingestellte Serverzeit
+        async function checkTimeOnLoad() {
+            try {
+                const response = await fetch('/api/time-status');
+                const data = await response.json();
+                if (!data.withinWindow) {
+                    document.getElementById('booking-section').classList.add('hidden');
+                    const feedbackSection = document.getElementById('feedback-section');
+                    feedbackSection.classList.remove('hidden');
+                    feedbackState = 'expired';
+                    setLanguage(currentLang);
+                }
+            } catch (err) {
+                console.error("Uhrzeit-Validierungsfehler:", err);
+            }
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        roomNum = urlParams.get('room');
+
+        setLanguage('de');
+        checkTimeOnLoad();
+
+        async function submitRequest() {
+            if(!roomNum) { alert(translations[currentLang].noRoom); return; }
+            const comment = document.getElementById('guestComment').value.trim();
+            const linen_change = document.getElementById('guestLinenChange').checked ? 1 : 0;
+            const btn = document.getElementById('btn-submit');
+            btn.disabled = true; btn.style.opacity = "0.5";
+
+            try {
+                const response = await fetch('/api/request', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ room: roomNum, comment: comment, linen_change: linen_change })
+                });
+                document.getElementById('booking-section').classList.add('hidden');
+                document.getElementById('feedback-section').classList.remove('hidden');
+
+                if (response.status === 200) {
+                    feedbackState = 'success';
+                    document.getElementById('feedback-title').className = "text-xl font-bold text-green-700";
+                } else if (response.status === 403) {
+                    feedbackState = 'expired';
+                    document.getElementById('feedback-title').className = "text-xl font-bold text-amber-700";
+                } else { throw new Error(); }
+                setLanguage(currentLang);
+            } catch (err) {
+                document.getElementById('booking-section').classList.add('hidden');
+                document.getElementById('feedback-section').classList.remove('hidden');
+                feedbackState = 'error';
+                document.getElementById('feedback-title').className = "text-xl font-bold text-red-700";
+                setLanguage(currentLang);
+            }
+        }
+    </script>
+</body>
+</html>
